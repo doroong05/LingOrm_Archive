@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LingOrm Archive</title>
+    <link rel="preconnect" href="https://img.youtube.com" crossorigin>
+    <link rel="dns-prefetch" href="https://img.youtube.com">
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
+    <!-- Tailwind: 배포 시 미리 빌드된 /tw.css 사용 (실패하면 CDN으로 자동 대체) -->
+    <link rel="stylesheet" href="/tw.css" onerror="loadTailwindFallback()">
+    <script>
+        function loadTailwindFallback() {
+            var s = document.createElement('script');
+            s.src = 'https://cdn.tailwindcss.com';
+            s.onload = function () {
+                tailwind.config = { darkMode: 'class', theme: { extend: { colors: { twitter: '#1D9BF0' } } } };
+            };
+            document.head.appendChild(s);
+        }
+    </script>
+    <!-- Lucide Icons: 자체 호스팅 파일 사용 (실패하면 CDN으로 자동 대체) -->
+    <script src="/lucide.min.js" defer onerror="this.onerror=null;var s=document.createElement('script');s.src='https://unpkg.com/lucide@latest';s.onload=function(){try{lucide.createIcons()}catch(e){}};document.head.appendChild(s)"></script>
+    <style>
+        .scrollbar-none::-webkit-scrollbar { display: none; }
+        .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-black text-white antialiased transition-colors duration-200 dark">
+
+<div id="app" class="max-w-[1280px] mx-auto flex min-h-screen relative">
+
+    <!-- 1. LEFT SIDEBAR -->
+    <aside id="left-sidebar" class="w-[275px] p-4 flex flex-col justify-between border-r border-slate-800 sticky top-0 h-screen flex-shrink-0">
+        <div class="space-y-4">
+            <!-- Brand Logo -->
+            <div class="flex items-center px-3 py-2 cursor-pointer" onclick="switchTab('all')">
+                <span id="brand-logo" class="font-bold text-2xl tracking-tight text-white transition-colors">LingOrm</span>
+            </div>
+
+            <!-- Navigation Links -->
+            <nav class="space-y-1">
+                <button id="nav-all" onclick="switchTab('all')" class="w-full flex items-center gap-4 px-4 py-3 text-lg rounded-full font-bold transition">
+                    <i data-lucide="home" class="w-6 h-6"></i>
+                    <span data-i18n="home">홈</span>
+                </button>
+                <button id="nav-cat" onclick="openCategoryModal()" class="w-full flex items-center gap-4 px-4 py-3 text-lg rounded-full font-medium transition">
+                    <i data-lucide="folder-kanban" class="w-6 h-6"></i>
+                    <span data-i18n="categories">카테고리 관리</span>
+                </button>
+                <button id="nav-watched" onclick="switchTab('watched')" class="w-full flex items-center gap-4 px-4 py-3 text-lg rounded-full font-medium transition">
+                    <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                    <span data-i18n="watched">시청 완료</span>
+                </button>
+            </nav>
+
+            <!-- Backup & Restore Section (관리자 권한 시 표시) -->
+            <div id="backup-section" class="pt-2 space-y-1 border-t border-slate-800/60" style="display: none;">
+                <p class="px-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">데이터 백업 / 복원</p>
+                <button onclick="exportData()" class="w-full flex items-center gap-3 px-3 py-2 text-xs rounded-lg hover:bg-slate-800/40 text-slate-300 transition">
+                    <i data-lucide="download" class="w-4 h-4 text-twitter"></i>
+                    <span>데이터 백업 (다운로드)</span>
+                </button>
+                <button onclick="document.getElementById('import-file-input').click()" class="w-full flex items-center gap-3 px-3 py-2 text-xs rounded-lg hover:bg-slate-800/40 text-slate-300 transition">
+                    <i data-lucide="upload" class="w-4 h-4 text-green-400"></i>
+                    <span>데이터 복원 (파일 선택)</span>
+                </button>
+                <input type="file" id="import-file-input" accept=".json" onchange="importData(event)" class="hidden">
+                <div id="visitor-stats" onclick="loadVisitorStats()" class="px-3 py-2 text-xs text-slate-300 space-y-1 cursor-pointer" title="클릭하면 새로고침">
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">방문자 통계</p>
+                    <div class="flex justify-between"><span>오늘 방문자</span><span id="stat-today" class="font-semibold text-white">-</span></div>
+                    <div class="flex justify-between"><span>누적 방문자</span><span id="stat-total" class="font-semibold text-white">-</span></div>
+                    <p id="stat-note" class="text-[10px] text-slate-500"></p>
+                </div>
+                <p id="save-note" class="px-3 pb-1 text-[10px] text-slate-500"></p>
+            </div>
+        </div>
+
+        <!-- Controls & Profile -->
+        <div id="sidebar-footer" class="space-y-3 pt-4 border-t border-slate-800">
+            <div class="px-2 space-y-2">
+                <!-- Language Selector -->
+                <div class="flex items-center justify-between text-xs text-slate-400 px-1">
+                    <span class="flex items-center gap-1.5"><i data-lucide="globe" class="w-4 h-4"></i> <span data-i18n="language">언어</span></span>
+                    <select id="lang-select" onchange="changeLanguage(this.value)" class="bg-slate-900 border border-slate-700 text-white rounded-md px-2 py-1 text-xs outline-none cursor-pointer">
+                        <option value="ko">한국어</option>
+                        <option value="th">ไทย (태국어)</option>
+                        <option value="zh">中文 (중국어)</option>
+                        <option value="en">English (영어)</option>
+                    </select>
+                </div>
+
+                <!-- Theme Toggle -->
+                <button id="theme-btn" onclick="toggleTheme()" class="w-full flex items-center justify-between px-3 py-2 text-xs rounded-lg border border-slate-800 transition">
+                    <span id="theme-label">다크 모드</span>
+                    <i data-lucide="moon" id="theme-icon" class="w-4 h-4 text-yellow-400"></i>
+                </button>
+            </div>
+
+            <!-- Profile Badge -->
+            <div id="profile-badge" class="flex items-center gap-3 p-2 rounded-full cursor-pointer transition">
+                <img src="profile.jpg" onerror="this.src='profile.png'" class="w-10 h-10 rounded-full object-cover flex-shrink-0" alt="Avatar">
+                <div class="flex-1 overflow-hidden text-xs">
+                    <p id="profile-name" class="font-bold truncate text-white">LingOrm Archive</p>
+                    <p class="text-slate-500 truncate">@5park_ling</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- 2. CENTER MAIN FEED -->
+    <main id="main-feed" class="flex-1 border-r border-slate-800 min-h-screen">
+        <header id="main-header" class="sticky top-0 backdrop-blur-md bg-black/80 border-b border-slate-800 px-4 py-3 flex items-center justify-between z-10">
+            <h1 id="feed-title" class="text-xl font-bold" data-i18n="home">홈</h1>
+            <span class="text-xs text-twitter font-semibold">LingOrm Archive Hub</span>
+        </header>
+
+        <!-- Post Input Form (관리자 전용) -->
+        <form id="post-form" onsubmit="handleCreatePost(event)" class="p-4 border-b border-slate-800 space-y-3">
+            <div class="flex gap-3">
+                <img src="profile.jpg" onerror="this.src='profile.png'" class="w-10 h-10 rounded-full object-cover flex-shrink-0" alt="Avatar">
+                <div class="flex-1">
+                    <input type="text" id="input-url" data-i18n-ph="youtubeUrl" placeholder="YouTube URL을 입력하세요" required class="w-full bg-transparent text-sm text-twitter outline-none placeholder-slate-500 py-2">
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800/40 gap-2">
+                <div class="flex items-center gap-2">
+                    <select id="input-category" onchange="updateSubCategoryOptions()" class="bg-slate-900 text-xs border border-slate-800 rounded-full px-3 py-1.5 outline-none text-slate-300 cursor-pointer">
+                        <!-- Dynamic Parent Category Options -->
+                    </select>
+
+                    <select id="input-subcategory" class="bg-slate-900 text-xs border border-slate-800 rounded-full px-3 py-1.5 outline-none text-slate-300 cursor-pointer">
+                        <option value="">-- 하위 카테고리 (선택) --</option>
+                    </select>
+                </div>
+
+                <button type="submit" id="btn-submit" class="bg-twitter hover:bg-sky-600 text-white font-bold px-5 py-1.5 rounded-full text-sm transition" data-i18n="postVideo">
+                    게시하기
+                </button>
+            </div>
+        </form>
+
+        <!-- Tweet-style Video Stream -->
+        <div id="video-feed" class="divide-y divide-slate-800/40"></div>
+    </main>
+
+    <!-- 3. RIGHT SIDEBAR -->
+    <aside id="right-sidebar" class="w-[350px] p-4 space-y-4 sticky top-0 h-screen hidden lg:block flex-shrink-0">
+        <!-- Search Bar -->
+        <div id="search-container" class="flex items-center gap-3 px-4 py-2.5 rounded-full border border-slate-800 bg-slate-900/50 focus-within:border-twitter">
+            <i data-lucide="search" class="w-4 h-4 text-slate-500"></i>
+            <input type="text" id="search-input" oninput="renderFeed()" data-i18n-ph="search" placeholder="LingOrm 영상 검색..." class="bg-transparent text-sm outline-none w-full placeholder-slate-500">
+        </div>
+
+        <!-- Quick Category Filter Widget -->
+        <div id="category-widget" class="p-4 rounded-2xl border border-slate-800 space-y-3 bg-slate-900/20">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-base" data-i18n="categories">카테고리 관리</h3>
+                <button id="cat-manage-btn" onclick="openCategoryModal()" class="text-xs text-twitter hover:underline">+ 관리</button>
+            </div>
+            <div id="category-filter-list" class="space-y-1"></div>
+        </div>
+    </aside>
+
+</div>
+
+<!-- 🛡️ ERROR REPORT FLOATING ICON (우측 하단 사이렌 아이콘) -->
+<div class="fixed bottom-6 right-6 z-40">
+    <button onclick="handleReportClick()" class="w-12 h-12 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-lg transition transform hover:scale-110 cursor-pointer" title="오류 제보하기">
+        <i data-lucide="siren" class="w-6 h-6"></i>
+    </button>
+</div>
+
+<!-- ERROR REPORT MODAL (일반 유저 제보용) -->
+<div id="report-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="w-full max-w-md p-6 rounded-2xl border border-slate-800 bg-slate-950 text-white space-y-4">
+        <div class="flex items-center justify-between border-b pb-3 border-slate-800">
+            <h3 class="font-bold text-lg text-red-400 flex items-center gap-2"><i data-lucide="siren" class="w-5 h-5"></i> 오류 및 잘못된 카테고리 제보</h3>
+            <button onclick="closeReportModal()"><i data-lucide="x" class="w-5 h-5 text-slate-500"></i></button>
+        </div>
+        <form onsubmit="submitReport(event)" class="space-y-3">
+            <div>
+                <label class="block text-xs text-slate-400 mb-1">관련 영상 제목 또는 링크 (선택)</label>
+                <input type="text" id="report-target" placeholder="예: 어떤 영상인지 적어주세요" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-red-500">
+            </div>
+            <div>
+                <label class="block text-xs text-slate-400 mb-1">제보 내용 (필수)</label>
+                <textarea id="report-content" rows="4" placeholder="어떤 부분이 잘못되었거나 수정되어야 하는지 적어주세요." required class="w-full bg-slate-900 border border-slate-800 rounded-lg p-3 text-xs text-white outline-none focus:border-red-500 resize-none"></textarea>
+            </div>
+            <button type="submit" class="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-full font-bold text-sm transition">제보하기 전송</button>
+        </form>
+    </div>
+</div>
+
+<!-- ADMIN REPORT LIST MODAL (관리자 전용 제보함) -->
+<div id="admin-report-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="w-full max-w-lg p-6 rounded-2xl border border-slate-800 bg-slate-950 text-white space-y-4">
+        <div class="flex items-center justify-between border-b pb-3 border-slate-800">
+            <h3 class="font-bold text-lg text-red-400 flex items-center gap-2"><i data-lucide="shield-alert" class="w-5 h-5"></i> 관리자 전용 제보함</h3>
+            <button onclick="closeAdminReportModal()"><i data-lucide="x" class="w-5 h-5 text-slate-500"></i></button>
+        </div>
+        <div id="admin-report-list" class="space-y-3 max-h-[350px] overflow-y-auto pr-1 scrollbar-none">
+            <!-- Dynamic Report Items -->
+        </div>
+        <div class="flex justify-between items-center pt-2 border-t border-slate-800">
+            <button onclick="clearReports()" class="text-xs text-red-500 hover:underline">모든 제보 내역 삭제</button>
+            <button onclick="closeAdminReportModal()" class="px-4 py-1.5 bg-slate-800 rounded-lg text-xs hover:bg-slate-700 transition">닫기</button>
+        </div>
+    </div>
+</div>
+
+<!-- CATEGORY CRUD MODAL -->
+<div id="category-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div id="modal-content" class="w-full max-w-md p-6 rounded-2xl border border-slate-800 bg-slate-950 text-white space-y-4">
+        <div class="flex items-center justify-between border-b pb-3 border-slate-800">
+            <h3 class="font-bold text-lg" data-i18n="categories">카테고리 관리</h3>
+            <button onclick="closeCategoryModal()"><i data-lucide="x" class="w-5 h-5 text-slate-500"></i></button>
+        </div>
+        <div id="category-tree" class="space-y-3 max-h-[300px] overflow-y-auto pr-1 scrollbar-none"></div>
+        <button onclick="addParentCategoryPrompt()" class="w-full py-2 bg-twitter text-white rounded-full font-bold text-sm hover:bg-sky-600 transition" data-i18n="addCategory">
+            + 상위 카테고리 추가
+        </button>
+    </div>
+</div>
+
+<script id="seed-data" type="application/json">{"categories": [{"id": "c_1794211770933", "name": "VLOG", "subCategories": []}, {"id": "c_1794211933362", "name": "Variety & Talk Show", "subCategories": [{"id": "sc_1794212239473", "name": "Do เป็นมิตร (Cherry Channel)"}, {"id": "sc_1794212891151", "name": "Time To Talk"}, {"id": "sc_1794213022675", "name": "Coming of Age"}, {"id": "sc_1794213064598", "name": "WTF"}, {"id": "sc_1794239200873", "name": "อาหารของอาเล็ก (Alek's Food)"}, {"id": "sc_1794239311487", "name": "Juepak"}, {"id": "sc_1794239377933", "name": "Kitchen Pom (ทำอาหารข้ามกำแพง)"}]}, {"id": "c_1794212348157", "name": "Interviews & Shows", "subCategories": [{"id": "sc_1794212358230", "name": "THE STANDARD POP"}, {"id": "sc_1794212808284", "name": "myTV SUPER"}, {"id": "sc_1794328574738", "name": "The Secret of 00K"}]}], "posts": [{"id": "p_1794212375883", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2026. 10. 14.", "uploadTimestamp": 1791979207000, "title": "(EN CC) Love Me Love My Dog เปิดการ์ดตอบคำถามน่ารักๆ กับหลิง-ออม  | THE INTERVIEW EP.15", "youtubeId": "AYU0OoxNhfs", "parentCategoryId": "c_1794212348157", "subCategoryId": "sc_1794212358230", "isWatched": false}, {"id": "p_1794213033860", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2026. 7. 24.", "uploadTimestamp": 1784890806000, "title": "Coming of Age | EP. 307 | หลิงหลิง คอง วันที่ท้อ ชีวิตก่อนดัง บทแซฟฟิกในใจซ่อนรักและวาดฝันวันวิวาห์", "youtubeId": "w6HiD1YgqxQ", "parentCategoryId": "c_1794211933362", "subCategoryId": "sc_1794213022675", "isWatched": false}, {"id": "p_1794239218148", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2026. 7. 17.", "uploadTimestamp": 1784286025000, "title": "อาหารของอาเล็ก Ep.205 ประสบภัยอีกครั้ง!!! หลิงออม..กลับมาแล้วจ้าาา 😆😆 #Lingorm", "youtubeId": "l0sSVtDwQGE", "parentCategoryId": "c_1794211933362", "subCategoryId": "sc_1794239200873", "isWatched": false}, {"id": "p_1794212828501", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2026. 7. 13.", "uploadTimestamp": 1783944027000, "title": "(繁中/En)《In Love Forever 繪夢婚禮》獨家專訪（上）｜麥美恩｜鄺玲玲｜Orm Kornnaphat｜#lingorm", "youtubeId": "-eaYjXHsHdg", "parentCategoryId": "c_1794212348157", "subCategoryId": "sc_1794212808284", "isWatched": false}, {"id": "p_1794211798369", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2026. 7. 6.", "uploadTimestamp": 1783317612000, "title": "[LINGORM THAILAND FAN MEETING TOUR : ขอนแก่น] เจ้าถิ่นพาเยือนขอนแก่นทั้งที ม่วนหลายเด้อ | 3Plus", "youtubeId": "olPRCSbanlE", "parentCategoryId": "c_1794211770933", "subCategoryId": null, "isWatched": false}, {"id": "p_1794213074750", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2026. 6. 27.", "uploadTimestamp": 1782540034000, "title": "“หลิงหลิง คอง“ ทำไมการปฏิเสธคนมันยากจัง ? l WTF EP.39 (Eng TH sub)", "youtubeId": "MYkUYMU48hU", "parentCategoryId": "c_1794211933362", "subCategoryId": "sc_1794213064598", "isWatched": false}, {"id": "p_1794211810743", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2026. 1. 19.", "uploadTimestamp": 1768820760000, "title": "[LING&ORM “ONLY YOU” FAN MEETING IN MACAO D2 ] หนึ่งวันพันเรื่องราว แต่แฮปปี้สุด ๆ เลย", "youtubeId": "GRs6Weyxs5w", "parentCategoryId": "c_1794211770933", "subCategoryId": null, "isWatched": false}, {"id": "p_1794211843903", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2025. 12. 28.", "uploadTimestamp": 1766923220000, "title": "ส่งท้ายปีสุดอบอุ่นกับ “New Year Pajama Party” [Eng Sub]", "youtubeId": "5waayw1E2yA", "parentCategoryId": "c_1794211770933", "subCategoryId": null, "isWatched": false}, {"id": "p_1794239389667", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2025. 10. 6.", "uploadTimestamp": 1759752873000, "title": "[ENG SUB] Kitchen Pom ทำอาหารข้ามกำแพง EP.16 | ตอน ข้าวหน้าเนื้อเชื่อม | เชฟป้อม x หลิงออม", "youtubeId": "42xyN12p5ME", "parentCategoryId": "c_1794211933362", "subCategoryId": "sc_1794239377933", "isWatched": false}, {"id": "p_1794212257268", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2025. 8. 9.", "uploadTimestamp": 1754740853000, "title": "Do เป็นมิตร EP.3  เชอรี่ดิว-หลิงออม นัดกระชับมิตร รวมตัวบุกบ้าน 'แอน ทองประสม'", "youtubeId": "Uzia3PVtoFc", "parentCategoryId": "c_1794211933362", "subCategoryId": "sc_1794212239473", "isWatched": false}, {"id": "p_1794362410494", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2025. 6. 30.", "uploadTimestamp": 1751284818000, "title": "The Secret of 00K EP. 4 | Secret of The Good Life“บ้าน” พื้นที่ชาร์จใจเพื่อชีวิตที่ดีในทุกๆ วัน", "youtubeId": "cU9DMKCHaWc", "parentCategoryId": "c_1794212348157", "subCategoryId": "sc_1794328574738", "isWatched": false}, {"id": "p_1794328634081", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2025. 6. 15.", "uploadTimestamp": 1749988807000, "title": "The Secret of 00K EP.3 | Secret Power — บ่อกำลังใจ โอกาส และเบื้องหลังการเติบโตที่มั่นคง ✨", "youtubeId": "ETdFeTV9qlE", "parentCategoryId": "c_1794212348157", "subCategoryId": "sc_1794328574738", "isWatched": false}, {"id": "p_1794328594642", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2025. 5. 29.", "uploadTimestamp": 1748516402000, "title": "The Secret of 00K EP. 2 | Secret Bonds สิ่งของและความสัมพันธ์ กับ เรื่องราวที่ยิ่งนาน ยิ่งมีความหมาย", "youtubeId": "m3pn2c4iDCA", "parentCategoryId": "c_1794212348157", "subCategoryId": "sc_1794328574738", "isWatched": false}, {"id": "p_1794328612565", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2025. 5. 15.", "uploadTimestamp": 1747310404000, "title": "The Secret of 00K EP. 1 | Secret Sanctuary เปิดมุมลับที่พักใจ ในบ้านของ 'หลิงหลิง คอง' 🏠", "youtubeId": "ziyYP9dUhWs", "parentCategoryId": "c_1794212348157", "subCategoryId": "sc_1794328574738", "isWatched": false}, {"id": "p_1794211775810", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2024. 12. 24.", "uploadTimestamp": 1735041603000, "title": "[Eng Sub] OrmKorn’s Graduation เซอร์ไพรส์รับปริญญาน้องออม งานนี้พี่หลิงหลิงมีแง้น | 3Plus", "youtubeId": "adYlpqpfwck", "parentCategoryId": "c_1794211770933", "subCategoryId": null, "isWatched": false}, {"id": "p_1794212909251", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2024. 10. 15.", "uploadTimestamp": 1729002546000, "title": "My Cherie Amour - Ling Ling Kwong I Time To Talk EP 15", "youtubeId": "2NWEqP63JWo", "parentCategoryId": "c_1794211933362", "subCategoryId": "sc_1794212891151", "isWatched": false}, {"id": "p_1794239324260", "author": "LingOrm Archive", "handle": "@5park_ling", "avatar": "profile.jpg", "timestamp": "2024. 7. 16.", "uploadTimestamp": 1721131249000, "title": "หาทำ EP.41 : ผัดวุ้นเส้นที่รักกับนายกล้วยหอม “หลิง-ออม” [Eng Sub] | จือปาก", "youtubeId": "r2jrLOQRthI", "parentCategoryId": "c_1794211933362", "subCategoryId": "sc_1794239311487", "isWatched": false}]}</script>
+
+<script>
+    
+    let isAdmin = false;
+    let currentLang = 'ko';
+    let currentTab = 'all';
+    let isDarkMode = true;
+    
+    let activeCategoryFilter = { type: 'all', id: 'all' };
+    let expandedCategories = {};
+
+    const translations = {
+        ko: { home: "홈", categories: "카테고리 관리", watched: "시청 완료", language: "언어 설정", postVideo: "게시하기", search: "LingOrm 영상 검색...", watch: "유튜브에서 시청", markWatched: "시청 완료 표시", markUnwatched: "미시청으로 변경", delete: "삭제", addCategory: "+ 상위 카테고리 추가", addSubCategory: "+ 하위 추가", youtubeUrl: "YouTube URL을 입력하세요" },
+        th: { home: "หน้าแรก", categories: "จัดการหมวดหมู่", watched: "ดูแล้ว", language: "ภาษา", postVideo: "โพสต์วิดีโอ", search: "ค้นหาวิดีโอ LingOrm...", watch: "รับชมบน YouTube", markWatched: "ทำเครื่องหมายว่าดูแล้ว", markUnwatched: "ยังไม่ได้ดู", delete: "ลบ", addCategory: "+ เพิ่มหมวดหมู่หลัก", addSubCategory: "+ เพิ่มหมวดหมู่ย่อย", youtubeUrl: "ป้อน URL ของ YouTube" },
+        zh: { home: "主页", categories: "分类管理", watched: "已观看", language: "语言设置", postVideo: "发布视频", search: "搜索 LingOrm 视频...", watch: "在 YouTube 上观看", markWatched: "标记为已看", markUnwatched: "标记为未看", delete: "删除", addCategory: "+ 添加主分类", addSubCategory: "+ 添加子分类", youtubeUrl: "请输入 YouTube 链接" },
+        en: { home: "Home", categories: "Categories", watched: "Watched", language: "Language", postVideo: "Post Video", search: "Search LingOrm...", watch: "Watch on YouTube", markWatched: "Mark as Watched", markUnwatched: "Mark as Unwatched", delete: "Delete", addCategory: "+ Add Parent Category", addSubCategory: "+ Add Sub-Category", youtubeUrl: "Paste YouTube URL" }
+    };
+
+    let categories = [
+        { 
+            id: 'c1', 
+            name: 'Variety & Talk Show', 
+            subCategories: [
+                { id: 'sc1', name: 'Do เป็นมิตร (Cherry Channel)' }
+            ] 
+        },
+        { 
+            id: 'c2', 
+            name: 'Interviews & Shows', 
+            subCategories: [
+                { id: 'sc2', name: 'THE STANDARD POP' },
+                { id: 'sc3', name: 'myTV SUPER' },
+                { id: 'sc4', name: 'The Cloud' }
+            ] 
+        }
+    ];
+
+    let posts = [];
+    let reports = []; // 오류 제보 데이터 배열
+
+    let adminKey = null;
+    let contentVersion = null;
+    const CACHE_KEY = "lingorm_content_cache";
+    const ID_RE = /^[\w-]{1,64}$/;
+    const YT_RE = /^[\w-]{6,20}$/;
+
+    function esc(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function safeIcons() {
+        try { if (window.lucide) lucide.createIcons(); } catch (e) {}
+    }
+
+    function readJSON(key) {
+        try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+    }
+
+    function loadSeed() {
+        try { return JSON.parse(document.getElementById("seed-data").textContent); } catch (e) { return null; }
+    }
+
+    function cleanContent(d) {
+        const cats = (Array.isArray(d.categories) ? d.categories : [])
+            .filter(c => c && ID_RE.test(String(c.id)))
+            .map(c => ({
+                id: String(c.id),
+                name: String(c.name || ""),
+                subCategories: (Array.isArray(c.subCategories) ? c.subCategories : [])
+                    .filter(x => x && ID_RE.test(String(x.id)))
+                    .map(x => ({ id: String(x.id), name: String(x.name || "") }))
+            }));
+        const ps = (Array.isArray(d.posts) ? d.posts : [])
+            .filter(x => x && ID_RE.test(String(x.id)) && YT_RE.test(String(x.youtubeId)));
+        return { categories: cats, posts: ps };
+    }
+
+    // 시청 완료 표시는 방문자 각자의 브라우저에만 저장됩니다.
+    function applyContent(d) {
+        const c = cleanContent(d);
+        const watched = readJSON("lingorm_watched") || {};
+        categories = c.categories;
+        posts = c.posts.map(p => ({ ...p, avatar: 'profile.jpg', isWatched: !!(watched[p.id]) }));
+    }
+
+    function isValidContent(d) {
+        return d && !d.empty && Array.isArray(d.posts) && Array.isArray(d.categories);
+    }
+
+    function adoptServerContent(d) {
+        if (!isValidContent(d)) return false;
+        contentVersion = d.version || null;
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {}
+        applyContent(d);
+        return true;
+    }
+
+    function loadCache() {
+        const c = readJSON(CACHE_KEY);
+        if (isValidContent(c)) { contentVersion = c.version || null; applyContent(c); return true; }
+        return false;
+    }
+
+    function useSeed() {
+        const seed = loadSeed();
+        if (isValidContent(seed)) { contentVersion = null; applyContent(seed); }
+    }
+
+    async function fetchContent(fresh) {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 2500);
+        try {
+            const r = await fetch("/api/content" + (fresh ? "?fresh=" + Date.now() : ""), { signal: ctl.signal });
+            if (!r.ok) throw new Error(r.status);
+            return await r.json();
+        } finally { clearTimeout(timer); }
+    }
+
+    // ---- 관리자 인증 (비밀번호는 서버에서만 확인) ----
+    async function adminLogin(pw) {
+        try {
+            const r = await fetch("/api/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ password: pw })
+            });
+            if (r.ok) return "ok";
+            if (r.status === 401) return "bad";
+            if (r.status === 429) return "locked";
+            if (r.status === 503) return "noconfig";
+            return "error";
+        } catch (e) { return "error"; }
+    }
+
+    // ---- 관리자 변경사항을 서버에 저장 ----
+    let publishTimer = null, publishing = false, pendingPublish = false;
+
+    function setSaveNote(text) {
+        const el = document.getElementById("save-note");
+        if (el) el.textContent = text;
+    }
+
+    function markDirty() {
+        if (!isAdmin) return;
+        pendingPublish = true;
+        setSaveNote("저장 중...");
+        clearTimeout(publishTimer);
+        publishTimer = setTimeout(publishContent, 500);
+    }
+
+    async function publishContent() {
+        if (!isAdmin || !adminKey) return;
+        if (publishing) { publishTimer = setTimeout(publishContent, 500); return; }
+        publishing = true;
+        pendingPublish = false;
+        try {
+            const body = {
+                baseVersion: contentVersion,
+                categories: categories,
+                posts: posts.map(({ isWatched, ...rest }) => rest)
+            };
+            const r = await fetch("/api/content", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+                body: JSON.stringify(body)
+            });
+            if (r.status === 409) {
+                setSaveNote("저장 실패 (다른 곳에서 수정됨)");
+                alert("다른 탭/기기에서 먼저 수정된 내용이 있어 저장하지 못했습니다.\n페이지를 새로고침한 뒤 다시 시도해 주세요.");
+                return;
+            }
+            if (!r.ok) throw new Error(r.status);
+            const d = await r.json();
+            contentVersion = d.version;
+            try {
+                localStorage.setItem(CACHE_KEY, JSON.stringify({ version: d.version, categories: body.categories, posts: body.posts }));
+            } catch (e) {}
+            setSaveNote("서버에 저장됨 " + new Date().toLocaleTimeString("ko-KR"));
+        } catch (e) {
+            pendingPublish = true;
+            setSaveNote("저장 실패 - 다시 시도하려면 아무 변경이나 하세요");
+            alert("서버 저장에 실패했습니다. 화면의 변경 내용은 유지되어 있으니 잠시 후 다시 시도해 주세요.");
+        } finally {
+            publishing = false;
+        }
+    }
+
+    window.addEventListener("beforeunload", (e) => {
+        if (isAdmin && (pendingPublish || publishing)) { e.preventDefault(); e.returnValue = ""; }
+    });
+
+    // ---- 방문자 집계 (하루 1회/브라우저, 서버는 중복 방지 저장) ----
+    function getVisitorId() {
+        try {
+            let id = localStorage.getItem("lingorm_vid");
+            if (!id) {
+                id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+                    : (Date.now().toString(36) + Math.random().toString(36).slice(2, 14));
+                localStorage.setItem("lingorm_vid", id);
+            }
+            return id;
+        } catch (e) { return null; }
+    }
+
+    function trackVisit() {
+        try {
+            const id = getVisitorId();
+            if (!id) return;
+            const day = new Date().toISOString().slice(0, 10);
+            if (localStorage.getItem("lingorm_last_track") === day) return;
+            fetch("/api/stats", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id }),
+                keepalive: true
+            }).then(r => { if (r.ok) localStorage.setItem("lingorm_last_track", day); }).catch(() => {});
+        } catch (e) {}
+    }
+
+    async function loadVisitorStats() {
+        if (!isAdmin || !adminKey) return;
+        const t = document.getElementById("stat-today");
+        const a = document.getElementById("stat-total");
+        const note = document.getElementById("stat-note");
+        try {
+            const r = await fetch("/api/stats", { headers: { "x-admin-key": adminKey }, cache: "no-store" });
+            if (r.status === 503) throw new Error("서버에 ADMIN_PASSWORD 설정이 필요합니다");
+            if (r.status === 401 || r.status === 429) throw new Error("통계 조회 권한이 없습니다");
+            if (!r.ok) throw new Error("통계를 불러오지 못했습니다");
+            const d = await r.json();
+            t.textContent = Number(d.today).toLocaleString("ko-KR") + "명";
+            a.textContent = Number(d.total).toLocaleString("ko-KR") + "명";
+            note.textContent = d.date + " 기준 (한국시간)";
+        } catch (e) {
+            t.textContent = "-"; a.textContent = "-";
+            note.textContent = e.message || "통계를 불러오지 못했습니다";
+        }
+    }
+
+    // ---- 썸네일: 실패 시 대체 화질로 전환, 그래도 실패하면 자동 재시도 ----
+    function thumbFallback(img, id) {
+        if (!img.dataset.step) {
+            img.dataset.step = "1";
+            img.src = "https://img.youtube.com/vi/" + id + "/hqdefault.jpg";
+            return;
+        }
+        const tries = parseInt(img.dataset.retry || "0", 10);
+        if (tries < 4) {
+            img.dataset.retry = String(tries + 1);
+            setTimeout(() => {
+                img.src = "https://img.youtube.com/vi/" + id + "/hqdefault.jpg?r=" + Date.now();
+            }, 1200 * (tries + 1));
+        }
+    }
+    function thumbCheck(img, id) {
+        if (img.naturalWidth > 0 && img.naturalWidth <= 120 && !img.dataset.step) thumbFallback(img, id);
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+        safeIcons();
+        applyAdminPermissions();
+        applyThemeStyles();
+
+        if (loadCache()) {
+            // 재방문: 저장된 목록으로 즉시 표시 후, 백그라운드에서 최신본 확인
+            renderCategoryOptions();
+            renderFeed();
+            fetchContent(false).then(d => {
+                if (isAdmin || !isValidContent(d) || d.version === contentVersion) return;
+                adoptServerContent(d);
+                renderCategoryOptions();
+                renderFeed();
+            }).catch(() => {});
+        } else {
+            // 첫 방문: 서버(CDN)에서 받아오되, 느리거나 실패하면 내장 기본 목록으로 대체
+            let ok = false;
+            try { ok = adoptServerContent(await fetchContent(false)); } catch (e) {}
+            if (!ok) useSeed();
+            renderCategoryOptions();
+            renderFeed();
+        }
+        setTimeout(trackVisit, 800);
+    });
+
+    document.addEventListener("keydown", async (e) => {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+        if (e.key === "1") {
+            if (isAdmin) {
+                alert("이미 관리자 권한이 활성화되어 있습니다.");
+                return;
+            }
+
+            const inputPw = prompt("관리자 비밀번호를 입력하세요:");
+            if (inputPw !== null) {
+                const result = await adminLogin(inputPw.trim());
+                if (result === "ok") {
+                    isAdmin = true;
+                    adminKey = inputPw.trim();
+                    try { adoptServerContent(await fetchContent(true)); } catch (err) {}
+                    alert("관리자 권한이 인증되었습니다!");
+                    applyAdminPermissions();
+                    renderCategoryOptions();
+                    renderFeed();
+                    loadVisitorStats();
+                } else if (result === "locked") {
+                    alert("비밀번호를 너무 많이 틀렸습니다. 1시간 뒤에 다시 시도해 주세요.");
+                } else if (result === "noconfig") {
+                    alert("서버에 ADMIN_PASSWORD 환경변수가 설정되지 않았습니다.");
+                } else if (result === "error") {
+                    alert("서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+                } else {
+                    alert("비밀번호가 올바르지 않습니다.");
+                }
+            }
+        }
+    });
+
+    function applyAdminPermissions() {
+        const postForm = document.getElementById("post-form");
+        const catNavBtn = document.getElementById("nav-cat");
+        const catManageBtn = document.getElementById("cat-manage-btn");
+        const backupSection = document.getElementById("backup-section");
+
+        if (postForm) postForm.style.display = isAdmin ? "block" : "none";
+        if (catNavBtn) catNavBtn.style.display = isAdmin ? "flex" : "none";
+        if (catManageBtn) catManageBtn.style.display = isAdmin ? "inline-block" : "none";
+        if (backupSection) backupSection.style.display = isAdmin ? "block" : "none";
+
+        document.querySelectorAll(".admin-btn").forEach(btn => {
+            btn.style.display = isAdmin ? "flex" : "none";
+        });
+    }
+
+    // 🛡️ [오류 제보 버튼 클릭 핸들러] 관리자면 제보함 열기, 일반 유저는 제보 작성창 열기
+    function handleReportClick() {
+        if (isAdmin) {
+            renderAdminReports();
+            document.getElementById("admin-report-modal").classList.remove("hidden");
+            document.getElementById("admin-report-modal").classList.add("flex");
+        } else {
+            document.getElementById("report-modal").classList.remove("hidden");
+            document.getElementById("report-modal").classList.add("flex");
+        }
+        safeIcons();
+    }
+
+    function closeReportModal() {
+        document.getElementById("report-modal").classList.remove("hidden");
+        document.getElementById("report-modal").classList.add("hidden");
+    }
+
+    function closeAdminReportModal() {
+        document.getElementById("admin-report-modal").classList.remove("flex");
+        document.getElementById("admin-report-modal").classList.add("hidden");
+    }
+
+    async function submitReport(e) {
+        e.preventDefault();
+        const target = document.getElementById("report-target").value.trim();
+        const content = document.getElementById("report-content").value.trim();
+        if (!content) return;
+
+        const btn = e.target.querySelector('button[type="submit"]');
+        if (btn) btn.disabled = true;
+        try {
+            const r = await fetch("/api/reports", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ target, content })
+            });
+            if (r.status === 429) { alert("제보가 너무 많이 접수되었습니다. 잠시 후 다시 시도해 주세요."); return; }
+            if (!r.ok) throw new Error(r.status);
+            alert("오류/잘못된 정보 제보가 성공적으로 접수되었습니다. 감사합니다!");
+            document.getElementById("report-target").value = "";
+            document.getElementById("report-content").value = "";
+            closeReportModal();
+        } catch (err) {
+            alert("제보 전송에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    async function renderAdminReports() {
+        const listContainer = document.getElementById("admin-report-list");
+        listContainer.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">불러오는 중...</p>`;
+
+        try {
+            const r = await fetch("/api/reports", { headers: { "x-admin-key": adminKey || "" }, cache: "no-store" });
+            if (!r.ok) throw new Error(r.status);
+            reports = (await r.json()).reports || [];
+        } catch (err) {
+            listContainer.innerHTML = `<p class="text-xs text-red-400 text-center py-6">제보 목록을 불러오지 못했습니다.</p>`;
+            return;
+        }
+
+        if (reports.length === 0) {
+            listContainer.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">접수된 오류 제보가 없습니다.</p>`;
+            return;
+        }
+
+        listContainer.innerHTML = reports.slice().reverse().map((rep, index) => `
+                <div class="p-3 rounded-lg border border-slate-800 bg-slate-900/40 space-y-1.5 text-xs">
+                    <div class="flex items-center justify-between text-slate-400">
+                        <span class="font-bold text-twitter">제보 #${reports.length - index}</span>
+                        <span>${esc(new Date(rep.date).toLocaleString('ko-KR'))}</span>
+                    </div>
+                    <p class="text-slate-300"><strong class="text-white">관련 대상:</strong> ${esc(rep.target)}</p>
+                    <p class="text-white bg-black/40 p-2 rounded border border-slate-800/80 whitespace-pre-wrap">${esc(rep.content)}</p>
+                    <div class="flex justify-end pt-1">
+                        <button onclick="deleteReport('${esc(rep.id)}')" class="text-red-400 hover:underline">이 제보 삭제</button>
+                    </div>
+                </div>
+            `).join("");
+        safeIcons();
+    }
+
+    async function deleteReport(id) {
+        try {
+            await fetch("/api/reports?id=" + encodeURIComponent(id), { method: "DELETE", headers: { "x-admin-key": adminKey || "" } });
+        } catch (err) {}
+        renderAdminReports();
+    }
+
+    async function clearReports() {
+        if (confirm("모든 오류 제보 내역을 삭제하시겠습니까?")) {
+            try {
+                await fetch("/api/reports?all=1", { method: "DELETE", headers: { "x-admin-key": adminKey || "" } });
+            } catch (err) {}
+            renderAdminReports();
+        }
+    }
+
+    async function handleCreatePost(e) {
+        e.preventDefault();
+        const urlInput = document.getElementById("input-url");
+        const parentCat = document.getElementById("input-category").value;
+        const subCat = document.getElementById("input-subcategory").value;
+        const btn = document.getElementById("btn-submit");
+        let url = urlInput.value.trim();
+
+        if (!url) return;
+
+        let youtubeId = url;
+        if (url.includes("v=")) youtubeId = url.split("v=")[1].split("&")[0];
+        else if (url.includes("youtu.be/")) youtubeId = url.split("youtu.be/")[1].split("?")[0];
+        else if (url.includes("shorts/")) youtubeId = url.split("shorts/")[1].split("?")[0];
+
+        if (!YT_RE.test(youtubeId)) {
+            alert("⚠️ 올바른 YouTube 링크가 아닙니다.");
+            return;
+        }
+
+        if (posts.some(p => p.youtubeId === youtubeId)) {
+            alert("⚠️ 이미 등록되어 있는 영상입니다!");
+            urlInput.value = "";
+            return;
+        }
+
+        btn.innerText = "불러오는 중...";
+        btn.disabled = true;
+
+        let fetchedTitle = "YouTube Video";
+        let uploadTimestamp = null;
+
+        try {
+            const res = await fetch(`/api/yt-meta?id=${encodeURIComponent(youtubeId)}`, { headers: { "x-admin-key": adminKey || "" } });
+            if (res.ok) {
+                const data = await res.json();
+                if (data.title) fetchedTitle = data.title;
+                if (data.publishedAt) uploadTimestamp = data.publishedAt;
+            }
+        } catch (err) {
+            console.log("유튜브 데이터 추출 오류:", err);
+        }
+
+        if (!uploadTimestamp) {
+            const inputDateStr = prompt("유튜브 날짜를 자동으로 가져오지 못했습니다.\n정확한 정렬을 위해 날짜를 입력해 주세요 (예: 2024-08-15):", new Date().toISOString().split('T')[0]);
+            uploadTimestamp = inputDateStr ? new Date(inputDateStr).getTime() : Date.now();
+        }
+
+        posts.push({
+            id: 'p_' + Date.now(),
+            author: 'LingOrm Archive',
+            handle: '@5park_ling',
+            avatar: 'profile.jpg',
+            timestamp: new Date(uploadTimestamp).toLocaleDateString('ko-KR'),
+            uploadTimestamp: uploadTimestamp,
+            title: fetchedTitle,
+            youtubeId: youtubeId,
+            parentCategoryId: parentCat,
+            subCategoryId: subCat || null,
+            isWatched: false
+        });
+
+        urlInput.value = "";
+        btn.innerText = translations[currentLang].postVideo;
+        btn.disabled = false;
+
+        saveToStorage();
+        markDirty();
+        renderFeed();
+    }
+
+    function saveToStorage() {
+        try {
+            const w = {};
+            posts.forEach(p => { if (p.isWatched) w[p.id] = 1; });
+            localStorage.setItem("lingorm_watched", JSON.stringify(w));
+        } catch (e) {}
+    }
+
+    function renderFeed() {
+        saveToStorage();
+        const feedContainer = document.getElementById("video-feed");
+        const searchQuery = document.getElementById("search-input").value.toLowerCase();
+        feedContainer.innerHTML = "";
+
+        posts.sort((a, b) => (b.uploadTimestamp || 0) - (a.uploadTimestamp || 0));
+
+        const filtered = posts.filter(post => {
+            if (currentTab === 'watched' && !post.isWatched) return false;
+            
+            if (activeCategoryFilter.type === 'parent') {
+                if (post.parentCategoryId !== activeCategoryFilter.id) return false;
+            } else if (activeCategoryFilter.type === 'sub') {
+                if (post.subCategoryId !== activeCategoryFilter.id) return false;
+            }
+
+            if (searchQuery && !String(post.title).toLowerCase().includes(searchQuery)) return false;
+            return true;
+        });
+
+        filtered.forEach((post, idx) => {
+            const parentCat = categories.find(c => c.id === post.parentCategoryId);
+            let subCatName = "";
+            if (parentCat && post.subCategoryId) {
+                const subCat = parentCat.subCategories.find(s => s.id === post.subCategoryId);
+                if (subCat) subCatName = subCat.name;
+            }
+
+            const card = document.createElement("article");
+            card.className = `p-4 transition flex gap-3 ${
+                isDarkMode 
+                    ? 'border-b border-slate-800 hover:bg-slate-800/20' 
+                    : 'border-b border-slate-200 hover:bg-slate-50'
+            }`;
+            
+            const tagStyle = isDarkMode 
+                ? 'bg-slate-800 text-twitter border-slate-700' 
+                : 'bg-sky-50 text-twitter border-sky-200 font-semibold';
+
+            const authorColor = isDarkMode ? 'text-white' : 'text-slate-900';
+            const titleColor = isDarkMode ? 'text-white' : 'text-slate-900';
+
+            const categoryTagText = parentCat 
+                ? `${parentCat.name}${subCatName ? ' > ' + subCatName : ''}`
+                : '';
+
+            card.innerHTML = `
+                <img src="profile.jpg" onerror="this.src='profile.png'" class="w-10 h-10 rounded-full flex-shrink-0 object-cover" alt="Avatar">
+                <div class="flex-1 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-1.5 text-sm">
+                            <span class="font-bold ${authorColor}">${esc(post.author)}</span>
+                            <span class="text-slate-500">${esc(post.handle)}</span>
+                            <span class="text-slate-500">· ${esc(post.timestamp)}</span>
+                        </div>
+                        ${categoryTagText ? `<span class="text-xs px-2.5 py-0.5 rounded-full border ${tagStyle}">${esc(categoryTagText)}</span>` : ''}
+                    </div>
+                    <p class="text-sm font-semibold leading-relaxed ${titleColor}">${esc(post.title)}</p>
+                    
+                    <a href="https://www.youtube.com/watch?v=${post.youtubeId}" target="_blank" class="block relative rounded-2xl overflow-hidden border ${isDarkMode ? 'border-slate-800 bg-black' : 'border-slate-300 bg-slate-100'} aspect-video group">
+                        <img src="https://img.youtube.com/vi/${post.youtubeId}/maxresdefault.jpg" ${idx < 4 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" onerror="thumbFallback(this,'${post.youtubeId}')" onload="thumbCheck(this,'${post.youtubeId}')" class="w-full h-full object-cover group-hover:scale-105 transition duration-300 opacity-95" alt="Thumbnail">
+                        <div class="absolute inset-0 bg-black/30 flex items-center justify-center group-hover:bg-black/10 transition">
+                            <div class="w-12 h-12 rounded-full bg-twitter text-white flex items-center justify-center shadow-lg transform group-hover:scale-110 transition">
+                                <i data-lucide="play" class="w-6 h-6 fill-current ml-0.5"></i>
+                            </div>
+                        </div>
+                        ${post.isWatched ? `<span class="absolute top-3 left-3 bg-green-500 text-white font-bold text-xs px-2.5 py-1 rounded-full shadow">Watched</span>` : ''}
+                    </a>
+
+                    <div class="flex items-center justify-between pt-1 text-slate-500 text-xs">
+                        <a href="https://www.youtube.com/watch?v=${post.youtubeId}" target="_blank" class="flex items-center gap-1.5 hover:text-twitter transition">
+                            <i data-lucide="external-link" class="w-4 h-4"></i> ${translations[currentLang].watch}
+                        </a>
+                        <button onclick="toggleWatched('${post.id}')" class="flex items-center gap-1.5 transition ${post.isWatched ? 'text-green-500 font-semibold' : 'hover:text-green-500'}">
+                            <i data-lucide="check" class="w-4 h-4"></i> ${post.isWatched ? translations[currentLang].markUnwatched : translations[currentLang].markWatched}
+                        </button>
+
+                        <div class="admin-btn items-center gap-3" style="display: ${isAdmin ? 'flex' : 'none'};">
+                            <button onclick="editPostPrompt('${post.id}')" class="flex items-center gap-1 hover:text-twitter transition">
+                                <i data-lucide="edit-3" class="w-4 h-4"></i> 수정
+                            </button>
+                            <button onclick="deletePost('${post.id}')" class="flex items-center gap-1 hover:text-red-500 transition">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            feedContainer.appendChild(card);
+        });
+        safeIcons();
+        applyAdminPermissions();
+    }
+
+    function updateSubCategoryOptions() {
+        const parentId = document.getElementById("input-category").value;
+        const subSelect = document.getElementById("input-subcategory");
+        subSelect.innerHTML = `<option value="">-- 하위 카테고리 (선택) --</option>`;
+
+        const parentCat = categories.find(c => c.id === parentId);
+        if (parentCat && parentCat.subCategories) {
+            parentCat.subCategories.forEach(sub => {
+                subSelect.innerHTML += `<option value="${sub.id}">${esc(sub.name)}</option>`;
+            });
+        }
+    }
+
+    function renderCategoryOptions() {
+        const parentSelect = document.getElementById("input-category");
+        parentSelect.innerHTML = "";
+        
+        categories.forEach(cat => {
+            parentSelect.innerHTML += `<option value="${cat.id}">${esc(cat.name)}</option>`;
+        });
+        updateSubCategoryOptions();
+
+        const filterBox = document.getElementById("category-filter-list");
+        filterBox.innerHTML = "";
+
+        const isAllActive = activeCategoryFilter.type === 'all';
+        filterBox.innerHTML += `
+            <div class="flex items-center">
+                <button onclick="setCategoryFilter('all', 'all')" class="w-full text-left text-xs px-3 py-1.5 rounded-lg transition font-medium ${isAllActive ? 'bg-twitter text-white font-bold' : (isDarkMode ? 'text-slate-300 hover:bg-slate-800/40' : 'text-slate-700 hover:bg-slate-100')}">
+                    전체보기 (All)
+                </button>
+            </div>
+        `;
+
+        categories.forEach(cat => {
+            const isParentActive = activeCategoryFilter.type === 'parent' && activeCategoryFilter.id === cat.id;
+            const isExpanded = expandedCategories[cat.id] || false;
+            const hasSub = cat.subCategories && cat.subCategories.length > 0;
+
+            let subItemsHTML = "";
+            if (hasSub && isExpanded) {
+                subItemsHTML = cat.subCategories.map(sub => {
+                    const isSubActive = activeCategoryFilter.type === 'sub' && activeCategoryFilter.id === sub.id;
+                    return `
+                        <button onclick="setCategoryFilter('sub', '${sub.id}')" class="w-full text-left text-xs pl-7 pr-3 py-1 rounded-md transition ${isSubActive ? 'bg-twitter/80 text-white font-bold' : (isDarkMode ? 'text-slate-400 hover:text-white hover:bg-slate-800/30' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100')}">
+                            ↳ ${esc(sub.name)}
+                        </button>
+                    `;
+                }).join("");
+            }
+
+            filterBox.innerHTML += `
+                <div class="space-y-0.5">
+                    <div class="flex items-center justify-between rounded-lg ${isParentActive ? 'bg-twitter text-white' : (isDarkMode ? 'hover:bg-slate-800/40 text-slate-200' : 'hover:bg-slate-100 text-slate-800')}">
+                        <button onclick="setCategoryFilter('parent', '${cat.id}')" class="flex-1 text-left text-xs px-3 py-1.5 font-medium truncate">
+                            ${esc(cat.name)}
+                        </button>
+                        ${hasSub ? `
+                            <button onclick="toggleAccordion('${cat.id}')" class="px-2 py-1.5 text-xs opacity-70 hover:opacity-100">
+                                <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+                    ${subItemsHTML ? `<div class="space-y-0.5 pl-1">${subItemsHTML}</div>` : ''}
+                </div>
+            `;
+        });
+
+        safeIcons();
+    }
+
+    function toggleAccordion(catId) {
+        expandedCategories[catId] = !expandedCategories[catId];
+        renderCategoryOptions();
+    }
+
+    function setCategoryFilter(type, id) {
+        activeCategoryFilter = { type, id };
+        if (type === 'parent') {
+            expandedCategories[id] = true;
+        } else if (type === 'all') {
+            expandedCategories = {};
+        }
+        renderCategoryOptions();
+        renderFeed();
+    }
+
+    function editPostPrompt(id) {
+        if (!isAdmin) return;
+        const post = posts.find(p => p.id === id);
+        if (!post) return;
+
+        const currentDateStr = new Date(post.uploadTimestamp).toISOString().split('T')[0];
+        const newDateStr = prompt(`영상 날짜 수정 (YYYY-MM-DD 입력):\n현재 입력된 날짜: ${currentDateStr}`, currentDateStr);
+
+        if (newDateStr) {
+            const newTs = new Date(newDateStr).getTime();
+            if (!isNaN(newTs)) {
+                post.uploadTimestamp = newTs;
+                post.timestamp = new Date(newTs).toLocaleDateString('ko-KR');
+                saveToStorage();
+                markDirty();
+                renderFeed();
+                alert("게시글 날짜가 변경되었습니다!");
+            } else {
+                alert("올바른 날짜 형식이 아닙니다 (예: 2024-05-20)");
+            }
+        }
+    }
+
+    function exportData() {
+        if (!isAdmin) return;
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({
+            categories: categories,
+            posts: posts
+        }, null, 2));
+
+        const downloadAnchor = document.createElement('a');
+        downloadAnchor.setAttribute("href", dataStr);
+        downloadAnchor.setAttribute("download", `lingorm_backup_${new Date().toISOString().split('T')[0]}.json`);
+        document.body.appendChild(downloadAnchor);
+        downloadAnchor.click();
+        downloadAnchor.remove();
+    }
+
+    function importData(event) {
+        if (!isAdmin) return;
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const importedData = JSON.parse(e.target.result);
+                if (importedData.categories && importedData.posts) {
+                    if (confirm("기존 데이터에 백업 파일을 덮어씌우시겠습니까?")) {
+                        categories = importedData.categories;
+                        posts = importedData.posts;
+                        saveToStorage();
+                        markDirty();
+                        renderCategoryOptions();
+                        renderFeed();
+                        alert("🎉 성공적으로 백업 데이터가 복원되었습니다!");
+                    }
+                } else {
+                    alert("올바른 LingOrm 백업 파일이 아닙니다.");
+                }
+            } catch (err) {
+                alert("파일을 읽는 도중 오류가 발생했습니다.");
+            }
+        };
+        reader.readAsText(file);
+    }
+
+    function toggleWatched(id) {
+        posts = posts.map(p => p.id === id ? { ...p, isWatched: !p.isWatched } : p);
+        renderFeed();
+    }
+
+    function deletePost(id) {
+        if (!isAdmin) return;
+        posts = posts.filter(p => p.id !== id);
+        markDirty();
+        renderFeed();
+    }
+
+    function switchTab(tab) {
+        currentTab = tab;
+        applyThemeStyles();
+        renderFeed();
+    }
+
+    function changeLanguage(lang) {
+        currentLang = lang;
+        document.querySelectorAll("[data-i18n]").forEach(el => {
+            const key = el.getAttribute("data-i18n");
+            if (translations[lang][key]) el.innerText = translations[lang][key];
+        });
+        document.querySelectorAll("[data-i18n-ph]").forEach(el => {
+            const key = el.getAttribute("data-i18n-ph");
+            if (translations[lang][key]) el.placeholder = translations[lang][key];
+        });
+        renderFeed();
+    }
+
+    function toggleTheme() {
+        isDarkMode = !isDarkMode;
+        applyThemeStyles();
+        renderFeed();
+    }
+
+    function applyThemeStyles() {
+        const body = document.body;
+        const logo = document.getElementById("brand-logo");
+        const themeLabel = document.getElementById("theme-label");
+        const themeIcon = document.getElementById("theme-icon");
+        const header = document.getElementById("main-header");
+        const searchBox = document.getElementById("search-container");
+        const searchInput = document.getElementById("search-input");
+        const catWidget = document.getElementById("category-widget");
+        const leftSidebar = document.getElementById("left-sidebar");
+        const rightSidebar = document.getElementById("right-sidebar");
+        const mainFeed = document.getElementById("main-feed");
+        const profileName = document.getElementById("profile-name");
+        const sidebarFooter = document.getElementById("sidebar-footer");
+        const themeBtn = document.getElementById("theme-btn");
+        const postForm = document.getElementById("post-form");
+
+        if (isDarkMode) {
+            body.className = "bg-black text-white antialiased transition-colors duration-200 dark";
+            logo.style.color = "#ffffff";
+            themeLabel.innerText = "다크 모드";
+            themeIcon.setAttribute("data-lucide", "moon");
+            header.className = "sticky top-0 backdrop-blur-md bg-black/80 border-b border-slate-800 px-4 py-3 flex items-center justify-between z-10 text-white";
+            searchBox.className = "flex items-center gap-3 px-4 py-2.5 rounded-full border border-slate-800 bg-slate-900/50 focus-within:border-twitter";
+            searchInput.className = "bg-transparent text-sm outline-none w-full placeholder-slate-500 text-white";
+            catWidget.className = "p-4 rounded-2xl border border-slate-800 space-y-3 bg-slate-900/20 text-white";
+            
+            leftSidebar.className = "w-[275px] p-4 flex flex-col justify-between border-r border-slate-800 sticky top-0 h-screen flex-shrink-0 bg-black";
+            if (rightSidebar) rightSidebar.className = "w-[350px] p-4 space-y-4 sticky top-0 h-screen hidden lg:block flex-shrink-0 bg-black";
+            mainFeed.className = "flex-1 border-r border-slate-800 min-h-screen bg-black";
+            
+            profileName.className = "font-bold truncate text-white";
+            sidebarFooter.className = "space-y-3 pt-4 border-t border-slate-800";
+            themeBtn.className = "w-full flex items-center justify-between px-3 py-2 text-xs rounded-lg border border-slate-800 transition hover:bg-slate-800/40 text-white";
+            postForm.className = "p-4 border-b border-slate-800 space-y-3";
+        } else {
+            body.className = "bg-white text-slate-900 antialiased transition-colors duration-200 light";
+            logo.style.color = "#0f1419";
+            themeLabel.innerText = "라이트 모드";
+            themeIcon.setAttribute("data-lucide", "sun");
+            header.className = "sticky top-0 backdrop-blur-md bg-white/80 border-b border-slate-200 px-4 py-3 flex items-center justify-between z-10 text-slate-900";
+            searchBox.className = "flex items-center gap-3 px-4 py-2.5 rounded-full border border-slate-200 bg-slate-100 focus-within:border-twitter";
+            searchInput.className = "bg-transparent text-sm outline-none w-full placeholder-slate-400 text-slate-900";
+            catWidget.className = "p-4 rounded-2xl border border-slate-200 space-y-3 bg-slate-50 text-slate-900";
+            
+            leftSidebar.className = "w-[275px] p-4 flex flex-col justify-between border-r border-slate-200 sticky top-0 h-screen flex-shrink-0 bg-white";
+            if (rightSidebar) rightSidebar.className = "w-[350px] p-4 space-y-4 sticky top-0 h-screen hidden lg:block flex-shrink-0 bg-white";
+            mainFeed.className = "flex-1 border-r border-slate-200 min-h-screen bg-white";
+            
+            profileName.className = "font-bold truncate text-slate-900";
+            sidebarFooter.className = "space-y-3 pt-4 border-t border-slate-200";
+            themeBtn.className = "w-full flex items-center justify-between px-3 py-2 text-xs rounded-lg border border-slate-200 transition hover:bg-slate-100 text-slate-900";
+            postForm.className = "p-4 border-b border-slate-200 space-y-3";
+        }
+
+        document.querySelectorAll("nav button").forEach(btn => {
+            const isActive = (currentTab === 'all' && btn.id === 'nav-all') || (currentTab === 'watched' && btn.id === 'nav-watched');
+            if (!isDarkMode) {
+                btn.style.backgroundColor = isActive ? "#f1f5f9" : "transparent";
+                btn.style.color = "#0f1419";
+                btn.style.border = "none";
+            } else {
+                btn.style.backgroundColor = isActive ? "rgba(51, 65, 85, 0.6)" : "transparent";
+                btn.style.color = "#ffffff";
+                btn.style.border = "none";
+            }
+        });
+
+        document.querySelectorAll("select").forEach(sel => {
+            sel.style.backgroundColor = isDarkMode ? "#0f172a" : "#ffffff";
+            sel.style.color = isDarkMode ? "#ffffff" : "#0f1419";
+            sel.style.borderColor = isDarkMode ? "#1e293b" : "#e2e8f0";
+        });
+
+        safeIcons();
+    }
+
+    function openCategoryModal() {
+        if (!isAdmin) return;
+        renderCategoryTree();
+        document.getElementById("category-modal").classList.remove("hidden");
+        document.getElementById("category-modal").classList.add("flex");
+    }
+
+    function closeCategoryModal() {
+        document.getElementById("category-modal").classList.remove("flex");
+        document.getElementById("category-modal").classList.add("hidden");
+    }
+
+    function renderCategoryTree() {
+        const tree = document.getElementById("category-tree");
+        tree.innerHTML = "";
+        categories.forEach(cat => {
+            let subsHTML = cat.subCategories.map(s => `
+                <div class="pl-4 text-xs text-slate-400 flex justify-between items-center py-1">
+                    <span>↳ ${esc(s.name)}</span>
+                    <button onclick="deleteSubCategory('${cat.id}', '${s.id}')" class="text-red-400 hover:underline">삭제</button>
+                </div>
+            `).join("");
+
+            tree.innerHTML += `
+                <div class="p-3 rounded-lg border border-slate-800 space-y-2">
+                    <div class="flex items-center justify-between font-semibold text-sm">
+                        <span>${esc(cat.name)}</span>
+                        <div class="flex items-center gap-2">
+                            <button onclick="addSubCategoryPrompt('${cat.id}')" class="text-xs text-twitter">${translations[currentLang].addSubCategory}</button>
+                            <button onclick="deleteCategory('${cat.id}')" class="text-red-500 hover:text-red-400"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </div>
+                    ${subsHTML}
+                </div>
+            `;
+        });
+        safeIcons();
+    }
+
+    function addParentCategoryPrompt() {
+        const name = prompt("새 상위 카테고리 이름:");
+        if (name) {
+            categories.push({ id: 'c_' + Date.now(), name, subCategories: [] });
+            saveToStorage();
+            markDirty();
+            renderCategoryOptions();
+            renderCategoryTree();
+        }
+    }
+
+    function addSubCategoryPrompt(parentId) {
+        const name = prompt("새 하위 카테고리 이름 (예: 프로그램/쇼 이름):");
+        if (name) {
+            const cat = categories.find(c => c.id === parentId);
+            if (cat) {
+                cat.subCategories.push({ id: 'sc_' + Date.now(), name });
+                saveToStorage();
+                markDirty();
+                renderCategoryOptions();
+                renderCategoryTree();
+            }
+        }
+    }
+
+    function deleteSubCategory(parentId, subId) {
+        if (confirm("이 하위 카테고리를 삭제하시겠습니까?")) {
+            const cat = categories.find(c => c.id === parentId);
+            if (cat) {
+                cat.subCategories = cat.subCategories.filter(s => s.id !== subId);
+                posts = posts.map(p => p.subCategoryId === subId ? { ...p, subCategoryId: null } : p);
+                saveToStorage();
+                markDirty();
+                renderCategoryOptions();
+                renderCategoryTree();
+                renderFeed();
+            }
+        }
+    }
+
+    function deleteCategory(id) {
+        const cat = categories.find(c => c.id === id);
+        const catName = cat ? cat.name : "이 카테고리";
+        
+        if (confirm(`'${catName}' 카테고리를 삭제하시겠습니까?\n(해당 카테고리에 속한 모든 영상도 함께 삭제됩니다.)`)) {
+            categories = categories.filter(c => c.id !== id);
+            posts = posts.filter(p => p.parentCategoryId !== id);
+            
+            if (activeCategoryFilter.id === id) {
+                activeCategoryFilter = { type: 'all', id: 'all' };
+            }
+
+            saveToStorage();
+            markDirty();
+            renderCategoryOptions();
+            renderCategoryTree();
+            renderFeed();
+        }
+    }
+</script>
+</body>
+</html>
